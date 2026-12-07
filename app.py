@@ -113,11 +113,21 @@ def main():
         st.caption('Standard deviation of daily percentage returns over 30 observations; not annualized.')
     st.subheader('4. Monthly seasonality')
     monthly = df.set_index('Date').Close.groupby(df.Date.dt.to_period('M').to_numpy()).last().pct_change().mul(100)
-    table = pd.DataFrame({'Year':monthly.index.year,'Month':monthly.index.month,'Return':monthly.values}).pivot(index='Year',columns='Month',values='Return').reindex(columns=range(1,13))
-    fig=go.Figure(go.Heatmap(z=table.values,x=list(calendar.month_abbr)[1:],y=table.index,colorscale='RdYlGn',zmid=0,colorbar=dict(title='Return %'),texttemplate='%{z:.1f}',hovertemplate='%{y} %{x}: %{z:.2f}%<extra></extra>'))
-    fig.update_layout(height=620)
+    avg = monthly.groupby(monthly.index.month).mean().reindex(range(1, 13))
+    months = list(calendar.month_abbr)[1:]
+    fig = go.Figure(go.Bar(
+        x=months, y=avg.values,
+        marker_color=['#2ECC71' if value >= 0 else '#E74C3C' for value in avg],
+        text=[f'{value:.2f}%' if pd.notna(value) else '' for value in avg],
+        textposition='outside', cliponaxis=False,
+        hovertemplate='%{x}: %{y:.2f}%<extra></extra>'
+    ))
+    fig.add_hline(y=0, line_color='gray', line_width=1)
+    fig.update_layout(height=420, xaxis_title='Month',
+                      yaxis_title='Average monthly return (%)',
+                      xaxis=dict(categoryorder='array', categoryarray=months),
+                      showlegend=False)
     show(fig)
-    avg=table.mean()
     st.caption(f'Average monthly return: strongest {calendar.month_name[int(avg.idxmax())]} ({avg.max():.2f}%), weakest {calendar.month_name[int(avg.idxmin())]} ({avg.min():.2f}%).')
     st.header('Recent price action')
     st.subheader('5. Interactive candlestick and volume')
